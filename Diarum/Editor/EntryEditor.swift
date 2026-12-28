@@ -39,7 +39,7 @@ struct EntryEditor<Header: View>: UIViewRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator() }
 
     func makeUIView(context: Context) -> EntryTextView {
-        let view = EntryTextView.make()
+        let view = EntryTextView()
         let host = UIHostingController(rootView: header)
         host.view.backgroundColor = .clear
         host.sizingOptions = .intrinsicContentSize

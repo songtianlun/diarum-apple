@@ -15,7 +15,7 @@ final class EntryTextView: UITextView, UITextViewDelegate, UIGestureRecognizerDe
     /// Loads a picture for a tag, at most this many pixels large.
     var loadPicture: (MediaTag, Int) async -> UIImage? = { _, _ in nil }
 
-    private let markers = MarkerView()
+    private let fragments = FragmentProvider()
     private var isFixing = false
     /// Formatting chosen for the next typed text, until the cursor moves.
     private var typingMarks: Marks?
@@ -39,14 +39,27 @@ final class EntryTextView: UITextView, UITextViewDelegate, UIGestureRecognizerDe
         }
     }
 
-    static func make() -> EntryTextView {
-        let view = EntryTextView(usingTextLayoutManager: true)
-        view.configure()
-        return view
+    private final class FragmentProvider: NSObject, NSTextLayoutManagerDelegate {
+        func textLayoutManager(_ manager: NSTextLayoutManager, textLayoutFragmentFor location: NSTextLocation,
+                               in element: NSTextElement) -> NSTextLayoutFragment {
+            BlockFragment(textElement: element, range: element.elementRange)
+        }
     }
+
+    /// Not `UITextView(usingTextLayoutManager:)`: that makes the object without
+    /// running this class's initializer, leaving every property above empty.
+    /// This one uses TextKit 2 as well.
+    init() {
+        super.init(frame: .zero, textContainer: nil)
+        configure()
+    }
+
+    required init?(coder: NSCoder) { nil }
 
     private func configure() {
         delegate = self
+        assert(textLayoutManager != nil, "the editor needs TextKit 2")
+        textLayoutManager?.delegate = fragments
         backgroundColor = .clear
         tintColor = .accent
         alwaysBounceVertical = true
@@ -56,7 +69,6 @@ final class EntryTextView: UITextView, UITextViewDelegate, UIGestureRecognizerDe
         textDragInteraction?.isEnabled = false
         accessibilityIdentifier = "entry-text"
         addSubview(placeholder)
-        insertSubview(markers, at: 0)
         let tap = UITapGestureRecognizer(target: self, action: #selector(didTap))
         tap.delegate = self
         addGestureRecognizer(tap)
@@ -77,7 +89,6 @@ final class EntryTextView: UITextView, UITextViewDelegate, UIGestureRecognizerDe
             updateTypingAttributes()
             updatePlaceholder()
             loadPictures()
-            textChanged()
         }
     }
 
@@ -129,7 +140,6 @@ final class EntryTextView: UITextView, UITextViewDelegate, UIGestureRecognizerDe
             isFixing = true
             textStorage.edited(.editedAttributes, range: range, changeInLength: 0)
             isFixing = false
-            textChanged()
         }
     }
 
@@ -160,7 +170,6 @@ final class EntryTextView: UITextView, UITextViewDelegate, UIGestureRecognizerDe
     }
 
     func textViewDidChange(_ textView: UITextView) {
-        textChanged()
         // While an input method composes, changing anything would end that.
         guard markedTextRange == nil, !isFixing else { return updatePlaceholder() }
         fixParagraphs()
@@ -253,7 +262,6 @@ final class EntryTextView: UITextView, UITextViewDelegate, UIGestureRecognizerDe
         renumber()
         updateTypingAttributes()
         placeholder.font = RichText.font(.paragraph)
-        textChanged()
     }
 
     private func renumber() {
@@ -351,7 +359,6 @@ final class EntryTextView: UITextView, UITextViewDelegate, UIGestureRecognizerDe
         textStorage.insert(NSAttributedString(string: "\n", attributes: RichText.attributes(.paragraph)), at: location)
         isFixing = false
         renumber()
-        textChanged()
     }
 
     /// What typing at the cursor would look like.
@@ -406,7 +413,6 @@ final class EntryTextView: UITextView, UITextViewDelegate, UIGestureRecognizerDe
     }
 
     private func finishFormatting() {
-        textChanged()
         renumber()
         updateTypingAttributes()
         updatePlaceholder()
@@ -616,48 +622,6 @@ final class EntryTextView: UITextView, UITextViewDelegate, UIGestureRecognizerDe
         placeholder.isHidden = !(string.length <= 1 && markedTextRange == nil && currentKind == .paragraph)
     }
 
-    // MARK: Markers
-
-    private var markersAreOld = true
-    private var markedWidth: CGFloat = 0, markedInset: CGFloat = 0
-
-    private func textChanged() {
-        markersAreOld = true
-        setNeedsLayout()
-    }
-
-    /// Finds the bullets, checkboxes and so on for the part of the text around
-    /// the screen. Scrolling within that part costs nothing.
-    private func updateMarkers() {
-        let visible = bounds
-        guard markersAreOld || markedWidth != visible.width || markedInset != textContainerInset.top
-                || markers.frame.minY > max(visible.minY, 0) || markers.frame.maxY < visible.maxY,
-              let manager = textLayoutManager, let content = manager.textContentManager else { return }
-        markersAreOld = false
-        markedWidth = visible.width
-        markedInset = textContainerInset.top
-        let top = max(visible.minY - visible.height / 2, 0)
-        let area = CGRect(x: 0, y: top, width: visible.width, height: visible.maxY + visible.height / 2 - top)
-        var found: [Marker] = []
-        manager.enumerateTextLayoutFragments(from: manager.documentRange.location, options: [.ensuresLayout]) { fragment in
-            let frame = fragment.layoutFragmentFrame.offsetBy(dx: 0, dy: textContainerInset.top - area.minY)
-            guard frame.minY < area.height else { return false }
-            let start = content.offset(from: content.documentRange.location, to: fragment.rangeInElement.location)
-            guard frame.maxY > 0, start < string.length, let line = fragment.textLineFragments.first else { return true }
-            let paragraph = paragraph(at: start), kind = kind(of: paragraph)
-            switch kind {
-            case .bullet, .ordered, .task, .quote, .code:
-                let ordinal = textStorage.attribute(.ordinal, at: NSMaxRange(paragraph) - 1, effectiveRange: nil) as? Int
-                found.append(Marker(kind: kind, ordinal: ordinal ?? 1,
-                                    frame: CGRect(x: textContainerInset.left, y: frame.minY, width: textContainer.size.width, height: frame.height),
-                                    baseline: frame.minY + line.typographicBounds.minY + line.glyphOrigin.y))
-            default: break
-            }
-            return true
-        }
-        markers.show(found, in: area)
-    }
-
     private var lastHeight: CGFloat = 0
 
     override func layoutSubviews() {
@@ -675,7 +639,6 @@ final class EntryTextView: UITextView, UITextViewDelegate, UIGestureRecognizerDe
         }
         placeholder.sizeToFit()
         placeholder.frame.origin = CGPoint(x: textContainerInset.left, y: textContainerInset.top + 3)
-        updateMarkers()
         // The keyboard came up: keep the cursor in view.
         if lastHeight > bounds.height, isFirstResponder { scrollRangeToVisible(selectedRange) }
         lastHeight = bounds.height

@@ -81,6 +81,8 @@ final class AppTests: XCTestCase {
         // Writing today's entry.
         app.buttons["write-today"].tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 15))
+        XCTAssertTrue(app.staticTexts["写点什么吧…"].waitForExistence(timeout: 5))
+        shot("04-empty")
         type("# 傍晚散步\n")
         type("风很轻，沿着河边走了一圈。\n")
         type("[] 买橙子\n")
