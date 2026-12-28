@@ -267,6 +267,10 @@ public actor MediaCache {
         (try? store.database.query("SELECT COALESCE(SUM(size), 0) FROM media_cache", map: { $0.int(0) }).first) ?? 0
     }
 
+    private func largestFile() -> Int {
+        (try? store.database.query("SELECT COALESCE(MAX(size), 0) FROM media_cache", map: { $0.int(0) }).first) ?? 0
+    }
+
     private func remove(where condition: String, _ argument: Any) throws {
         for name in try store.database.query("SELECT file FROM media_cache WHERE \(condition)", argument, map: { $0.string(0) }) {
             try? FileManager.default.removeItem(at: folder.appendingPathComponent(name))
@@ -295,7 +299,9 @@ public actor MediaCache {
             for (index, address) in queue.enumerated() {
                 if index >= 3 { await group.next() }
                 if Task.isCancelled { break }
-                if let maximum = policy.maximumBytes, usageBytes() >= maximum / 10 * 9 { break }
+                // Up to two others are still arriving; they need room as well.
+                if let maximum = policy.maximumBytes,
+                   usageBytes() + min(index, 2) * largestFile() >= maximum / 10 * 9 { break }
                 // Newest entries count as seen last, so they also go last.
                 let accessed = started.addingTimeInterval(-Double(index))
                 group.addTask { _ = try? await self.download(address, accessed: accessed) }
