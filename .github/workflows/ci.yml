@@ -96,6 +96,13 @@ jobs:
         run: |
           mkdir -p shots
           cp "$RUNNER_TEMP"/*.log shots/ || true
+          for report in ~/Library/Logs/DiagnosticReports/Diarum*.ips; do
+            [ -f "$report" ] || continue
+            cp "$report" shots/
+            # Why it crashed and where, for the log.
+            tail -n +2 "$report" | jq -r '.exception, .termination, .asi, (.lastExceptionBacktrace // [] | .[:25][] | .symbol // .imageOffset), "--",
+              (.faultingThread as $t | .threads[$t].frames[:45][] | "\(.symbol // .imageOffset) \(.sourceFile // ""):\(.sourceLine // "")")' || true
+          done
           xcrun xcresulttool export attachments --path "$RUNNER_TEMP/result.xcresult" --output-path raw || exit 0
           jq -r '.[].attachments[] | [.exportedFileName, .suggestedHumanReadableName] | @tsv' raw/manifest.json |
             while IFS=$'\t' read -r file name; do [ "${file##*.}" = png ] && cp "raw/$file" "shots/${name%%_*}.png"; done || true
