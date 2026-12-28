@@ -98,7 +98,7 @@ jobs:
           cp "$RUNNER_TEMP"/*.log shots/ || true
           xcrun xcresulttool export attachments --path "$RUNNER_TEMP/result.xcresult" --output-path raw || exit 0
           jq -r '.[].attachments[] | [.exportedFileName, .suggestedHumanReadableName] | @tsv' raw/manifest.json |
-            while IFS=$'\t' read -r file name; do cp "raw/$file" "shots/${name%%_*}.${file##*.}"; done
+            while IFS=$'\t' read -r file name; do [ "${file##*.}" = png ] && cp "raw/$file" "shots/${name%%_*}.png"; done || true
 
       - uses: actions/upload-artifact@v4
         if: always()

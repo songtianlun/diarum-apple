@@ -180,74 +180,77 @@ enum RichText {
     }
 }
 
-/// Draws what stands beside or behind a paragraph's text: bullets, numbers,
-/// checkboxes, the bar of a quote and the background of code.
-final class BlockFragment: NSTextLayoutFragment {
-    private var attributes: [NSAttributedString.Key: Any] {
-        guard let text = (textElement as? NSTextParagraph)?.attributedString, text.length > 0 else { return [:] }
-        return text.attributes(at: text.length - 1, effectiveRange: nil)
+/// What stands beside or behind a paragraph's text.
+struct Marker: Equatable {
+    let kind: BlockKind
+    let ordinal: Int
+    /// The paragraph, as wide as the text can be.
+    let frame: CGRect
+    /// The baseline of its first line.
+    let baseline: CGFloat
+}
+
+/// Draws bullets, numbers, checkboxes, the bar of a quote and the background
+/// of code, behind the text. (A custom NSTextLayoutFragment would be the usual
+/// way, but UITextView does not keep the delegate that provides those.)
+final class MarkerView: UIView {
+    private var markers: [Marker] = []
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isOpaque = false
+        backgroundColor = .clear
+        isUserInteractionEnabled = false
+        contentMode = .redraw
+        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: MarkerView, _) in view.setNeedsDisplay() }
     }
 
-    private var containerWidth: CGFloat { textLayoutManager?.textContainer?.size.width ?? layoutFragmentFrame.width }
+    required init?(coder: NSCoder) { nil }
 
-    override var renderingSurfaceBounds: CGRect {
-        let bounds = super.renderingSurfaceBounds
-        switch RichText.kind(attributes) {
-        case .bullet, .ordered, .task, .quote, .code:
-            return bounds.union(CGRect(x: -layoutFragmentFrame.minX, y: 0, width: containerWidth, height: layoutFragmentFrame.height))
-        default: return bounds
+    func show(_ markers: [Marker], in area: CGRect) {
+        guard markers != self.markers || area != frame else { return }
+        self.markers = markers
+        frame = area
+        setNeedsDisplay()
+    }
+
+    override func draw(_ rect: CGRect) {
+        for marker in markers where marker.frame.intersects(rect) {
+            let frame = marker.frame
+            switch marker.kind {
+            case .code:
+                UIColor.wash.setFill()
+                UIRectFill(frame)
+            case .quote:
+                UIColor.accent.withAlphaComponent(0.5).setFill()
+                UIBezierPath(roundedRect: CGRect(x: frame.minX + 2, y: frame.minY, width: 3, height: frame.height), cornerRadius: 1.5).fill()
+            default: drawListMarker(marker)
+            }
         }
     }
 
-    override func draw(at point: CGPoint, in context: CGContext) {
-        let attributes = attributes
-        let kind = RichText.kind(attributes)
-        // The paragraph's left edge, whatever its indent.
-        let left = point.x - layoutFragmentFrame.minX
-        let frame = CGRect(x: left, y: point.y, width: containerWidth, height: layoutFragmentFrame.height)
-        UIGraphicsPushContext(context)
-        switch kind {
-        case .code:
-            UIColor.wash.setFill()
-            context.fill(frame)
-        case .quote:
-            UIColor.accent.withAlphaComponent(0.5).setFill()
-            UIBezierPath(roundedRect: CGRect(x: frame.minX + 2, y: frame.minY, width: 3, height: frame.height), cornerRadius: 1.5).fill()
-        case .bullet, .ordered, .task:
-            drawMarker(kind, attributes, frame)
-        default: break
-        }
-        UIGraphicsPopContext()
-        super.draw(at: point, in: context)
-    }
-
-    private func drawMarker(_ kind: BlockKind, _ attributes: [NSAttributedString.Key: Any], _ frame: CGRect) {
-        guard let line = textLineFragments.first else { return }
-        let level = kind.listLevel ?? 0
-        let slot = CGRect(x: frame.minX + RichText.indent * CGFloat(level), y: frame.minY + line.typographicBounds.minY,
-                          width: RichText.indent, height: line.typographicBounds.height)
+    private func drawListMarker(_ marker: Marker) {
+        let level = marker.kind.listLevel ?? 0
+        let left = marker.frame.minX + RichText.indent * CGFloat(level), right = left + RichText.indent
         let font = RichText.font(.paragraph)
         // Centred on the letters rather than on the taller line.
-        let middle = frame.minY + line.typographicBounds.minY + line.glyphOrigin.y - font.xHeight * 0.65
-        switch kind {
+        let middle = marker.baseline - font.capHeight / 2
+        switch marker.kind {
         case .bullet:
             let size: CGFloat = 5.5
-            let dot = UIBezierPath(ovalIn: CGRect(x: slot.midX - size / 2 - 2, y: middle - size / 2, width: size, height: size))
+            let dot = UIBezierPath(ovalIn: CGRect(x: (left + right - size) / 2 - 2, y: middle - size / 2, width: size, height: size))
             UIColor.accent.set()
             if level % 2 == 0 { dot.fill() } else { dot.lineWidth = 1.2; dot.stroke() }
         case .ordered:
-            let number = NSAttributedString(string: "\(attributes[.ordinal] as? Int ?? 1).", attributes: [
-                .font: UIFont.monospacedDigitSystemFont(ofSize: font.pointSize * 0.94, weight: .medium), .foregroundColor: UIColor.accent,
-            ])
-            let size = number.size()
-            number.draw(at: CGPoint(x: max(slot.maxX - size.width - 6, slot.minX - 4), y: middle - size.height / 2))
+            let numberFont = UIFont.monospacedDigitSystemFont(ofSize: font.pointSize * 0.94, weight: .medium)
+            let number = NSAttributedString(string: "\(marker.ordinal).", attributes: [.font: numberFont, .foregroundColor: UIColor.accent])
+            // On the same baseline as the text.
+            number.draw(at: CGPoint(x: max(right - number.size().width - 6, left - 4), y: marker.baseline - numberFont.ascender))
         case .task(_, let checked):
             let configuration = UIImage.SymbolConfiguration(pointSize: font.pointSize * 1.05, weight: .regular)
-            let image = UIImage(systemName: checked ? "checkmark.circle.fill" : "circle", withConfiguration: configuration)?
-                .withTintColor(checked ? .accent : .faded, renderingMode: .alwaysOriginal)
-            if let image {
-                image.draw(at: CGPoint(x: slot.minX, y: middle - image.size.height / 2))
-            }
+            guard let image = UIImage(systemName: checked ? "checkmark.circle.fill" : "circle", withConfiguration: configuration)?
+                .withTintColor(checked ? .accent : .faded, renderingMode: .alwaysOriginal) else { return }
+            image.draw(at: CGPoint(x: left, y: middle - image.size.height / 2))
         default: break
         }
     }

@@ -27,12 +27,13 @@ final class AppTests: XCTestCase {
         let screen = app.windows.firstMatch.frame, scale = CGFloat(image.width) / screen.width
         let area = CGRect(x: 18, y: 270, width: 26, height: 125).applying(.init(scaleX: scale, y: scale))
         guard let part = image.cropping(to: area) else { return 0 }
-        var pixels = [UInt8](repeating: 0, count: part.width * part.height * 4)
-        let context = CGContext(data: &pixels, width: part.width, height: part.height, bitsPerComponent: 8, bytesPerRow: part.width * 4,
+        let count = part.width * part.height * 4
+        let context = CGContext(data: nil, width: part.width, height: part.height, bitsPerComponent: 8, bytesPerRow: part.width * 4,
                                 space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
         context?.draw(part, in: CGRect(x: 0, y: 0, width: part.width, height: part.height))
+        guard let pixels = context?.data?.assumingMemoryBound(to: UInt8.self) else { return 0 }
         // Anything clearly darker than the paper.
-        return stride(from: 0, to: pixels.count, by: 4).filter { pixels[$0 + 2] < 170 }.count
+        return stride(from: 0, to: count, by: 4).filter { pixels[$0 + 2] < 170 }.count
     }
 
     /// Time for pictures to appear and animations to end.
