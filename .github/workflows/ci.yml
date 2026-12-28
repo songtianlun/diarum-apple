@@ -1,0 +1,107 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DIARUM_SERVER: http://127.0.0.1:8090
+  # The server branch to test against; main once this one is merged and gone.
+  SERVER_BRANCH: feat/sync-api
+
+jobs:
+  core:
+    name: Core (Linux)
+    runs-on: ubuntu-latest
+    container: swift:6.2
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: apt-get update -qq && apt-get install -y -qq libsqlite3-dev
+      - run: swift test --package-path DiarumCore
+
+  app:
+    name: App (iPhone simulator)
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check translations
+        run: python3 Scripts/strings.py
+
+      - name: Get the server
+        run: |
+          git clone --quiet --depth 1 --branch "$SERVER_BRANCH" https://github.com/songtianlun/diarum server ||
+            git clone --quiet --depth 1 https://github.com/songtianlun/diarum server
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+
+      # Both builds and the simulator's boot run side by side.
+      - name: Build the app and the server
+        run: |
+          (cd server && make test-static && go build -buildvcs=false -o "$RUNNER_TEMP/diarum" .) > "$RUNNER_TEMP/server-build.log" 2>&1 &
+          SERVER_BUILD=$!
+          DEVICE=$(xcrun simctl list devices available --json | jq -r '[.devices[][] | select(.name | test("^iPhone [0-9]+ Pro$"))] | last | .udid')
+          echo "DEVICE=$DEVICE" >> "$GITHUB_ENV"
+          # Type with the keyboard on the screen.
+          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
+          xcrun simctl boot "$DEVICE"
+          if ! xcodebuild build-for-testing -project Diarum.xcodeproj -scheme Diarum \
+            -destination "id=$DEVICE" -derivedDataPath "$RUNNER_TEMP/derived" > "$RUNNER_TEMP/build.log" 2>&1; then
+            grep "error:" "$RUNNER_TEMP/build.log" | sort -u || tail -60 "$RUNNER_TEMP/build.log"
+            exit 1
+          fi
+          grep "warning:" "$RUNNER_TEMP/build.log" | sort -u || true
+          wait $SERVER_BUILD || { cat "$RUNNER_TEMP/server-build.log"; exit 1; }
+
+      - name: Start the server with a demo diary
+        run: |
+          nohup "$RUNNER_TEMP/diarum" serve --http 127.0.0.1:8090 --data-dir "$RUNNER_TEMP/data" > "$RUNNER_TEMP/server.log" 2>&1 &
+          curl --silent --retry 30 --retry-delay 1 --retry-connrefused "$DIARUM_SERVER/api/v1/version"
+          go run Scripts/seed.go "$DIARUM_SERVER"
+
+      - name: Test the core against the server
+        run: DIARUM_TEST_SERVER="$DIARUM_SERVER" swift test --package-path DiarumCore
+
+      - name: Use the app
+        run: |
+          xcrun simctl bootstatus "$DEVICE" > /dev/null
+          xcrun simctl status_bar "$DEVICE" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
+          TEST_RUNNER_DIARUM_SERVER="$DIARUM_SERVER" xcodebuild test-without-building -project Diarum.xcodeproj -scheme Diarum \
+            -destination "id=$DEVICE" -derivedDataPath "$RUNNER_TEMP/derived" -resultBundlePath "$RUNNER_TEMP/result.xcresult" \
+            -parallel-testing-enabled NO > "$RUNNER_TEMP/test.log" 2>&1 ||
+            { grep -E "error:|failed|crash" "$RUNNER_TEMP/test.log" | head -40; tail -20 "$RUNNER_TEMP/test.log"; exit 1; }
+
+      - name: Check that the entry reached the server
+        run: |
+          TOKEN=$(curl -sf "$DIARUM_SERVER/api/v1/auth/login" -H 'Content-Type: application/json' -d '{"usernameOrEmail":"demo","password":"demo@1234"}' | jq -r .token)
+          curl -sf "$DIARUM_SERVER/api/v1/diaries/by-date/$(date +%F)" -H "Authorization: Bearer $TOKEN" | tee entry.json
+          jq -e --rawfile expected Scripts/expected-entry.html '.mood == "😌" and .content == ($expected | rtrimstr("\n"))' entry.json
+
+      - name: Collect screenshots
+        if: always()
+        run: |
+          mkdir -p shots
+          cp "$RUNNER_TEMP"/*.log shots/ || true
+          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/result.xcresult" --output-path raw || exit 0
+          jq -r '.[].attachments[] | [.exportedFileName, .suggestedHumanReadableName] | @tsv' raw/manifest.json |
+            while IFS=$'\t' read -r file name; do cp "raw/$file" "shots/${name%%_*}.${file##*.}"; done
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: shots
