@@ -78,6 +78,7 @@ enum RichText {
             style.paragraphSpacing = 0
         case .media, .raw, .rule:
             style.lineHeightMultiple = 1
+            style.paragraphSpacingBefore = 6
         case .paragraph: break
         }
         return style

@@ -20,6 +20,21 @@ final class AppTests: XCTestCase {
         add(attachment)
     }
 
+    /// How many pixels left of the list items have the colour of the bullets
+    /// or the empty checkboxes. Nothing but those is drawn there.
+    private func markerPixels() -> Int {
+        guard let image = XCUIScreen.main.screenshot().image.cgImage else { return 0 }
+        let screen = app.windows.firstMatch.frame, scale = CGFloat(image.width) / screen.width
+        let area = CGRect(x: 18, y: 270, width: 26, height: 125).applying(.init(scaleX: scale, y: scale))
+        guard let part = image.cropping(to: area) else { return 0 }
+        var pixels = [UInt8](repeating: 0, count: part.width * part.height * 4)
+        let context = CGContext(data: &pixels, width: part.width, height: part.height, bitsPerComponent: 8, bytesPerRow: part.width * 4,
+                                space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        context?.draw(part, in: CGRect(x: 0, y: 0, width: part.width, height: part.height))
+        // Anything clearly darker than the paper.
+        return stride(from: 0, to: pixels.count, by: 4).filter { pixels[$0 + 2] < 170 }.count
+    }
+
     /// Time for pictures to appear and animations to end.
     private func settle(_ seconds: TimeInterval = 1.5) { Thread.sleep(forTimeInterval: seconds) }
 
@@ -65,11 +80,11 @@ final class AppTests: XCTestCase {
         // Writing today's entry.
         app.buttons["write-today"].tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 15))
-        type("# Sunday walk\n")
-        type("The first line of a new day.\n")
-        type("[] buy oranges\n")
-        type("call mum\n\n")
-        type("- one\ntwo\n\nThe end.")
+        type("# 傍晚散步\n")
+        type("风很轻，沿着河边走了一圈。\n")
+        type("[] 买橙子\n")
+        type("给妈妈打电话\n\n")
+        type("- 桂花开了\n遇到一只橘猫\n\n明天继续。")
         app.buttons["心情"].tap()
         app.buttons["😌"].tap()
         settle(1)
@@ -77,6 +92,7 @@ final class AppTests: XCTestCase {
         app.buttons["完成"].tap()
         settle(1)
         shot("06-written")
+        XCTAssertGreaterThan(markerPixels(), 200, "no checkboxes or bullets beside the text")
         app.navigationBars.buttons.element(boundBy: 0).tap()
         settle(1)
 
@@ -104,13 +120,13 @@ final class AppTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["已同步"].waitForExistence(timeout: 30))
         settle(1)
         shot("11-settings")
-    }
+        app.terminate()
 
-    func testDarkMode() throws {
+        // The same in the dark.
         app.launchArguments += ["-appearance", "dark"]
         app.launch()
         let entry = app.buttons.containing(NSPredicate(format: "label CONTAINS '清晨六点出发'")).firstMatch
-        try XCTSkipUnless(entry.waitForExistence(timeout: 30), "needs the account testWholeApp signs in")
+        XCTAssertTrue(entry.waitForExistence(timeout: 30))
         settle(3)
         shot("12-dark-journal")
         entry.tap()

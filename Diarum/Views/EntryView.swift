@@ -38,6 +38,8 @@ struct EntryView: View {
             EntryHeader(day: day, mood: Binding { mood } set: { mood = $0; save() }, weather: Binding { weather } set: { weather = $0; save() })
                 .environment(diary)
         }
+        // The text scrolls under the bars; the text view insets itself.
+        .ignoresSafeArea(.container, edges: controller.isFocused ? .top : .vertical)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 0) {
                 if importing > 0 {

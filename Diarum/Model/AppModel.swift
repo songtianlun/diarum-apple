@@ -203,16 +203,10 @@ final class DiaryModel {
         regularSync?.cancel()
         guard store.unsentCount > 0 else { return }
         // Ask for the time to send what was just written.
-        var identifier = UIBackgroundTaskIdentifier.invalid
-        let end = {
-            guard identifier != .invalid else { return }
-            UIApplication.shared.endBackgroundTask(identifier)
-            identifier = .invalid
-        }
-        identifier = UIApplication.shared.beginBackgroundTask(expirationHandler: end)
+        let time = BackgroundTime()
         Task {
             await engine.sync()
-            end()
+            time.end()
         }
     }
 
@@ -242,5 +236,23 @@ final class DiaryModel {
             weathers = options
             store[meta: "weathers"] = options.joined(separator: "\n")
         }
+    }
+}
+
+/// Keeps the app running for a while after it left the screen.
+@MainActor
+private final class BackgroundTime {
+    private var identifier = UIBackgroundTaskIdentifier.invalid
+
+    init() {
+        identifier = UIApplication.shared.beginBackgroundTask { [weak self] in
+            MainActor.assumeIsolated { self?.end() }
+        }
+    }
+
+    func end() {
+        guard identifier != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(identifier)
+        identifier = .invalid
     }
 }

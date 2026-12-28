@@ -54,7 +54,6 @@ final class EntryTextView: UITextView, UITextViewDelegate, UIGestureRecognizerDe
 
     private func configure() {
         delegate = self
-        textLayoutManager?.delegate = fragments
         backgroundColor = .clear
         tintColor = .accent
         alwaysBounceVertical = true
@@ -71,11 +70,21 @@ final class EntryTextView: UITextView, UITextViewDelegate, UIGestureRecognizerDe
         registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: EntryTextView, _) in view.redrawAttachments() }
     }
 
+    /// UITextView drops the delegate it is given while being set up, and
+    /// without it no bullet, checkbox or quote bar is drawn. So this is called
+    /// whenever text is about to be laid out.
+    private func useBlockFragments() {
+        guard let manager = textLayoutManager, manager.delegate !== fragments else { return }
+        manager.delegate = fragments
+        manager.invalidateLayout(for: manager.documentRange)
+    }
+
     // MARK: Content
 
     var document: DiaryDocument {
         get { RichText.document(textStorage) }
         set {
+            useBlockFragments()
             isFixing = true
             textStorage.setAttributedString(RichText.attributed(newValue, attachment: BlockAttachment.init))
             isFixing = false
@@ -620,6 +629,7 @@ final class EntryTextView: UITextView, UITextViewDelegate, UIGestureRecognizerDe
     private var lastHeight: CGFloat = 0
 
     override func layoutSubviews() {
+        useBlockFragments()
         super.layoutSubviews()
         let width = bounds.width
         guard width > 0 else { return }
