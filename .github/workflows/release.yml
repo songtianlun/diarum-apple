@@ -1,0 +1,74 @@
+name: Release
+
+# A tag such as v1.2.3 builds that version and puts the IPA into its release.
+# Started by hand, it only builds, and keeps the IPA as an artifact.
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+
+jobs:
+  ipa:
+    name: IPA
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # Not signed: that takes an Apple developer certificate. Whoever installs
+      # the app signs it with their own Apple ID.
+      - name: Build
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then VERSION=${GITHUB_REF_NAME#v}; else VERSION=0.0.0; fi
+          if ! xcodebuild archive -project Diarum.xcodeproj -scheme Diarum -configuration Release \
+            -destination generic/platform=iOS -archivePath "$RUNNER_TEMP/Diarum.xcarchive" \
+            MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
+            CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/build.log" 2>&1; then
+            grep "error:" "$RUNNER_TEMP/build.log" | sort -u || tail -60 "$RUNNER_TEMP/build.log"
+            exit 1
+          fi
+          mkdir Payload
+          cp -R "$RUNNER_TEMP/Diarum.xcarchive/Products/Applications/Diarum.app" Payload/
+          [ "$(plutil -extract CFBundleShortVersionString raw Payload/Diarum.app/Info.plist)" = "$VERSION" ]
+          [ "$(lipo -archs Payload/Diarum.app/Diarum)" = arm64 ]
+          IPA=Diarum-$VERSION-unsigned.ipa
+          zip -qry "$IPA" Payload
+          ls -lh "$IPA"
+          echo "IPA=$IPA" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@v4
+        if: github.ref_type != 'tag'
+        with:
+          name: ipa
+          path: ${{ env.IPA }}
+
+      # Running it again for the same tag replaces the file and keeps the notes.
+      - name: Update the release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            PREVIOUS=$(git describe --tags --abbrev=0 --match 'v*' "$GITHUB_REF_NAME^" 2> /dev/null || true)
+            {
+              if [ -n "$PREVIOUS" ]; then
+                echo "## 更新内容"
+                git log --no-merges --format='- %s' "$PREVIOUS..$GITHUB_REF_NAME"
+                echo
+              fi
+              echo "## 安装"
+              echo "需要 iOS 17 或更新版本的 iPhone。IPA 没有签名，不能直接安装：请用 Sideloadly、AltStore 等工具以自己的 Apple ID 签名后安装。"
+              echo
+              echo "The IPA is not signed. Install it with a tool such as Sideloadly or AltStore, which signs it with your Apple ID."
+            } > notes.md
+            gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes-file notes.md
+          fi
+          gh release upload "$GITHUB_REF_NAME" "$IPA" --clobber

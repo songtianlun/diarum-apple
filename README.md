@@ -50,6 +50,16 @@ DIARUM_TEST_SERVER=http://127.0.0.1:8090 swift test  # also against a real serve
 CI runs everything, including the UI tests, and keeps
 the screenshots as an artifact.
 
+## Releasing
+
+```bash
+git tag v1.2.3 && git push origin v1.2.3
+```
+
+This builds an IPA with that version and adds it to the
+[release](https://github.com/songtianlun/diarum-apple/releases). The IPA is not signed:
+install it with a tool such as Sideloadly or AltStore, which signs it with your Apple ID.
+
 ## 中文
 
 [Diarum（吾身）](https://github.com/songtianlun/diarum) 的原生 Apple 客户端，SwiftUI 编写，专为 iPhone 设计。
@@ -61,3 +71,5 @@ the screenshots as an artifact.
 - **六套配色**：纸墨（默认）、橘子汽水、晴空、薄荷、葡萄、向日葵，都有浅色和深色版本。
 
 用 Xcode 16 或更新版本打开 `Diarum.xcodeproj`，在 *Signing & Capabilities* 里选择自己的 Team 即可运行。
+
+也可以从 [Releases](https://github.com/songtianlun/diarum-apple/releases) 下载 IPA。它没有签名，需要用 Sideloadly、AltStore 等工具以自己的 Apple ID 签名安装。推送 `v1.2.3` 这样的 tag 会自动构建并更新 Release。
