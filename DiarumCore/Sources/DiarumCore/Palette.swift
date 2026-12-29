@@ -1,11 +1,11 @@
 /// A colour scheme of the app, with a light and a dark version. The colours
 /// are 0xRRGGBB. They live here so that tests can check their contrast.
 public enum Palette: String, CaseIterable, Sendable {
-    case citrus, sky, mint, grape, sunny, paper
+    case paper, citrus, sky, mint, grape, sunny
 
     /// Used until another is chosen. AccentColor and LaunchBackground in the
     /// asset catalog have its colours.
-    public static let standard = Palette.citrus
+    public static let standard = Palette.paper
 
     public struct Colors: Sendable, Equatable {
         /// Behind everything.
