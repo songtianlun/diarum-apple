@@ -243,7 +243,7 @@ struct EntryHeader: View {
         HStack(alignment: .center, spacing: 12) {
             Text("\(day.number)")
                 .font(.system(size: 52, weight: .semibold, design: .serif))
-                .foregroundStyle(.ink)
+                .foregroundStyle(.accent)
             VStack(alignment: .leading, spacing: 2) {
                 Text(day.date.formatted(.dateTime.weekday(.wide))).font(.subheadline.weight(.medium)).foregroundStyle(.ink)
                 Text(day.monthTitle).font(.footnote).foregroundStyle(.faded)

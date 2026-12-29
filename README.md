@@ -18,11 +18,12 @@ so other Apple platforms can follow in this repository.
   uploaded yet is never removed.
 - **Native editor** (TextKit 2) for the formatting of the web editor. HTML it
   does not know is shown and saved back unchanged.
+- **Six colour schemes**, each for light and dark mode.
 
 ## Requirements
 
-A Diarum server with the `/api/v1/sync` endpoints ([`feat/sync-api`](https://github.com/songtianlun/diarum/tree/feat/sync-api),
-until it is released). With an older one the app says that the server must be updated.
+A Diarum server with the `/api/v1/sync` endpoints (on `main` since
+[#137](https://github.com/songtianlun/diarum/pull/137)). With an older one the app says that the server must be updated.
 
 ## Building
 
@@ -57,5 +58,6 @@ the screenshots as an artifact.
 - **自动同步**：编辑后几秒、打开 App、网络恢复、前台每分钟以及后台定期同步；两处同时修改会按段落合并，同一段都改了则两份都保留。
 - **媒体可控**：照片和视频缓存可设容量上限和未查看天数，最久没看的先清理；没上传的绝不清理。
 - **原生编辑器**：基于 TextKit 2，支持网页版的格式；不认识的 HTML 原样保存。
+- **六套配色**：橘子汽水、晴空、薄荷、葡萄、向日葵、纸墨，都有浅色和深色版本。
 
 用 Xcode 16 或更新版本打开 `Diarum.xcodeproj`，在 *Signing & Capabilities* 里选择自己的 Team 即可运行。

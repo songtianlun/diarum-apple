@@ -32,7 +32,8 @@ struct SettingsView: View {
                 }
                 media
                 Section("外观") {
-                    Picker("主题", selection: $appearance) { ForEach(Appearance.allCases, id: \.self) { Text($0.title) } }
+                    PalettePicker()
+                    Picker("显示模式", selection: $appearance) { ForEach(Appearance.allCases, id: \.self) { Text($0.title) } }
                 }
                 Section {
                     Button("退出登录", role: .destructive) { isSigningOut = true }
@@ -63,8 +64,8 @@ struct SettingsView: View {
     private var account: some View {
         HStack(spacing: 14) {
             Text(diary.session.user.username.prefix(1).uppercased())
-                .font(.system(.title2, design: .serif, weight: .semibold)).foregroundStyle(Color.paper)
-                .frame(width: 52, height: 52).background(Color.accent, in: .circle)
+                .font(.system(.title2, design: .serif, weight: .semibold)).foregroundStyle(Color.onHero)
+                .frame(width: 52, height: 52).background(.hero, in: .circle)
             VStack(alignment: .leading, spacing: 2) {
                 Text(diary.session.user.username).font(.headline)
                 Text(diary.session.server.absoluteString).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
@@ -129,6 +130,52 @@ struct SettingsView: View {
                 usage = await diary.media.usage()
                 diary.prefetch()
             }
+        }
+    }
+}
+
+/// Every palette as a small picture of the home screen.
+private struct PalettePicker: View {
+    var body: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 14) {
+            ForEach(Palette.allCases, id: \.self) { palette in
+                let isChosen = palette == Theme.shared.palette
+                Button {
+                    withAnimation(.easeInOut(duration: 0.25)) { Theme.shared.palette = palette }
+                    UISelectionFeedbackGenerator().selectionChanged()
+                } label: {
+                    VStack(spacing: 6) {
+                        picture(PaletteColors.of(palette), isChosen: isChosen)
+                        Text(palette.title).font(.caption.weight(isChosen ? .semibold : .regular)).foregroundStyle(isChosen ? .accent : .ink)
+                    }
+                    .contentShape(.rect)
+                }
+                // Without a style of its own, tapping the row would press them all.
+                .buttonStyle(PressableStyle())
+                .accessibilityIdentifier("palette-\(palette.rawValue)")
+                .accessibilityAddTraits(isChosen ? .isSelected : [])
+            }
+        }
+        .padding(.vertical, 8)
+    }
+
+    private func picture(_ colors: PaletteColors, isChosen: Bool) -> some View {
+        VStack(spacing: 5) {
+            RoundedRectangle(cornerRadius: 7).fill(colors.gradient).frame(height: 28)
+            HStack(spacing: 5) {
+                Circle().fill(Color(uiColor: colors.accent)).frame(width: 10, height: 10)
+                VStack(alignment: .leading, spacing: 3) {
+                    Capsule().fill(Color(uiColor: colors.ink).opacity(0.7)).frame(height: 3)
+                    Capsule().fill(Color(uiColor: colors.faded).opacity(0.5)).frame(width: 26, height: 3)
+                }
+            }
+            .padding(6)
+            .background(Color(uiColor: colors.wash), in: .rect(cornerRadius: 7))
+        }
+        .padding(7)
+        .background(Color(uiColor: colors.paper), in: .rect(cornerRadius: 13))
+        .overlay {
+            RoundedRectangle(cornerRadius: 13).strokeBorder(Color(uiColor: isChosen ? colors.accent : colors.line), lineWidth: isChosen ? 2.5 : 1)
         }
     }
 }

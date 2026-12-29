@@ -61,10 +61,10 @@ struct SignInView: View {
                         Label("使用未加密的 HTTP 连接，请只在可信的网络中使用。", systemImage: "lock.open").font(.caption).foregroundStyle(.orange)
                     }
                     Button(action: submit) {
-                        Group { if isBusy { ProgressView().tint(Color.paper) } else { Text("登录") } }
-                            .font(.headline).foregroundStyle(Color.paper)
+                        Group { if isBusy { ProgressView().tint(Color.onHero) } else { Text("登录") } }
+                            .font(.headline).foregroundStyle(Color.onHero)
                             .frame(maxWidth: .infinity).frame(height: 52)
-                            .background(canSubmit ? Color.accent : Color.accent.opacity(0.4), in: .rect(cornerRadius: 16))
+                            .background(.hero.opacity(canSubmit ? 1 : 0.45), in: .rect(cornerRadius: 16))
                     }
                     .disabled(!canSubmit)
                     .accessibilityIdentifier("sign-in")

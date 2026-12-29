@@ -171,16 +171,6 @@
         }
       }
     },
-    "主题": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Theme"
-          }
-        }
-      }
-    },
     "仅 Wi‑Fi": {
       "localizations": {
         "en": {
@@ -497,6 +487,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sync problem"
+          }
+        }
+      }
+    },
+    "向日葵": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sunflower"
           }
         }
       }
@@ -831,12 +831,32 @@
         }
       }
     },
+    "显示模式": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Light or dark"
+          }
+        }
+      }
+    },
     "晚上好，今天过得怎么样？": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Good evening. How was your day?"
+          }
+        }
+      }
+    },
+    "晴空": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sky"
           }
         }
       }
@@ -917,6 +937,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Heading %lld"
+          }
+        }
+      }
+    },
+    "橘子汽水": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Citrus"
           }
         }
       }
@@ -1151,6 +1181,16 @@
         }
       }
     },
+    "纸墨": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paper"
+          }
+        }
+      }
+    },
     "继续写": {
       "localizations": {
         "en": {
@@ -1197,6 +1237,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Clean up"
+          }
+        }
+      }
+    },
+    "葡萄": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grape"
+          }
+        }
+      }
+    },
+    "薄荷": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mint"
           }
         }
       }

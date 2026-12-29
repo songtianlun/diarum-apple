@@ -137,6 +137,47 @@ final class AppTests: XCTestCase {
         shot("13-dark-entry")
     }
 
+    /// Every palette, light and dark. Runs after testWholeApp, signed in.
+    func testZPalettes() {
+        app.launch()
+        let entry = app.buttons.containing(NSPredicate(format: "label CONTAINS '清晨六点出发'")).firstMatch
+        XCTAssertTrue(entry.waitForExistence(timeout: 30), "needs the diary testWholeApp signed in to")
+        for appearance in ["light", "dark"] {
+            app.terminate()
+            app.launchArguments = Array(app.launchArguments.prefix(6)) + ["-appearance", appearance]
+            app.launch()
+            for palette in ["sky", "mint", "grape", "sunny", "paper", "citrus"] {
+                app.tabBars.buttons["设置"].tap()
+                let choice = paletteChoice(palette)
+                choice.tap()
+                XCTAssertTrue(choice.isSelected)
+                settle(0.7)
+                shot("palette-\(palette)-\(appearance)-settings")
+                app.tabBars.buttons["日记"].tap()
+                settle(1)
+                shot("palette-\(palette)-\(appearance)-journal")
+                app.tabBars.buttons["日历"].tap()
+                settle(1)
+                shot("palette-\(palette)-\(appearance)-calendar")
+            }
+        }
+        // The choice outlives the app.
+        app.tabBars.buttons["设置"].tap()
+        paletteChoice("grape").tap()
+        settle(1)
+        app.terminate()
+        app.launch()
+        app.tabBars.buttons["设置"].tap()
+        XCTAssertTrue(paletteChoice("grape").isSelected)
+    }
+
+    /// Scrolls the settings to a palette.
+    private func paletteChoice(_ palette: String) -> XCUIElement {
+        let choice = app.buttons["palette-\(palette)"]
+        for _ in 0..<4 where !(choice.exists && choice.isHittable) { app.swipeUp() }
+        return choice
+    }
+
     /// iOS may offer to save the password; that covers the app.
     private func dismissPasswordPrompt() {
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")

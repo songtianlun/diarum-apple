@@ -15,8 +15,6 @@ concurrency:
 
 env:
   DIARUM_SERVER: http://127.0.0.1:8090
-  # The server branch to test against; main once this one is merged and gone.
-  SERVER_BRANCH: feat/sync-api
 
 jobs:
   core:
@@ -40,9 +38,7 @@ jobs:
         run: python3 Scripts/strings.py
 
       - name: Get the server
-        run: |
-          git clone --quiet --depth 1 --branch "$SERVER_BRANCH" https://github.com/songtianlun/diarum server ||
-            git clone --quiet --depth 1 https://github.com/songtianlun/diarum server
+        run: git clone --quiet --depth 1 https://github.com/songtianlun/diarum server
 
       - uses: actions/setup-go@v5
         with:

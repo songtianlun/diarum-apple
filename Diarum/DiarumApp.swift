@@ -13,7 +13,6 @@ struct DiarumApp: App {
         WindowGroup {
             RootView()
                 .environment(model)
-                .tint(.accent)
                 .preferredColorScheme(appearance.colorScheme)
         }
         .onChange(of: phase) { _, phase in
@@ -62,11 +61,14 @@ struct RootView: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        if let diary = model.diary {
-            MainView().environment(diary).id(ObjectIdentifier(diary))
-        } else {
-            SignInView()
+        Group {
+            if let diary = model.diary {
+                MainView().environment(diary).id(ObjectIdentifier(diary))
+            } else {
+                SignInView()
+            }
         }
+        .tint(.accent)
     }
 }
 

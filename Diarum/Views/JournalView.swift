@@ -97,9 +97,9 @@ struct JournalView: View {
         Button { path.append(Destination(day: .today, writes: true)) } label: {
             Image(systemName: "square.and.pencil")
                 .font(.system(size: 22, weight: .semibold))
-                .foregroundStyle(Color.paper)
+                .foregroundStyle(Color.onHero)
                 .frame(width: 60, height: 60)
-                .background(Color.accent, in: .circle)
+                .background(.hero, in: .circle)
                 .shadow(color: .black.opacity(0.18), radius: 10, y: 4)
         }
         .buttonStyle(PressableStyle())
@@ -131,7 +131,7 @@ private struct TodayCard: View {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(alignment: .firstTextBaseline) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("\(today.monthAndDay) \(today.date.formatted(.dateTime.weekday(.wide)))").font(.caption.weight(.medium)).opacity(0.75)
+                        Text("\(today.monthAndDay) \(today.date.formatted(.dateTime.weekday(.wide)))").font(.caption.weight(.medium)).opacity(0.9)
                         Text(entry == nil ? greeting : "今天已经写了 \(entry!.words) 字")
                             .font(.system(.title3, design: .serif, weight: .semibold))
                             .multilineTextAlignment(.leading)
@@ -147,10 +147,9 @@ private struct TodayCard: View {
                     Image(systemName: "arrow.right").font(.footnote.weight(.semibold))
                 }
             }
-            .foregroundStyle(Color(uiColor: UIColor(white: 1, alpha: 0.96)))
+            .foregroundStyle(Color.onHero)
             .padding(18)
-            .background(LinearGradient(colors: [Color(red: 0.62, green: 0.39, blue: 0.22), Color(red: 0.36, green: 0.22, blue: 0.13)],
-                                       startPoint: .topLeading, endPoint: .bottomTrailing), in: .rect(cornerRadius: 22))
+            .background(.hero, in: .rect(cornerRadius: 22))
         }
         .buttonStyle(PressableStyle())
     }
@@ -158,7 +157,7 @@ private struct TodayCard: View {
     private func figure(_ value: Int, _ title: LocalizedStringKey) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 4) {
             Text("\(value)").font(.system(.title2, design: .rounded, weight: .semibold))
-            Text(title).font(.caption).opacity(0.75)
+            Text(title).font(.caption).opacity(0.9)
         }
     }
 }
@@ -168,7 +167,7 @@ private struct MemoriesStrip: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Label("那年今日", systemImage: "clock.arrow.circlepath")
+            Label { Text("那年今日") } icon: { Image(systemName: "clock.arrow.circlepath").foregroundStyle(.accent) }
                 .font(.subheadline.weight(.semibold)).foregroundStyle(.ink).padding(.horizontal, 20)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 10) {
@@ -209,7 +208,7 @@ struct EntryRow: View {
         let day = Day(entry.date)
         HStack(alignment: .top, spacing: 14) {
             VStack(spacing: 1) {
-                Text("\(day.number)").font(.system(size: 26, weight: .semibold, design: .serif)).foregroundStyle(.ink)
+                Text("\(day.number)").font(.system(size: 26, weight: .semibold, design: .serif)).foregroundStyle(.accent)
                 Text(day.weekday).font(.caption2).foregroundStyle(.faded)
                 if !entry.mood.isEmpty { Text(entry.mood).font(.callout).padding(.top, 4) }
             }

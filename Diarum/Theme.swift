@@ -1,42 +1,108 @@
+import DiarumCore
+import Observation
 import SwiftUI
 
-// The web app's palette: warm paper and dark brown ink.
-extension UIColor {
-    private static func dynamic(_ light: UInt32, _ dark: UInt32) -> UIColor {
-        UIColor { traits in
-            let hex = traits.userInterfaceStyle == .dark ? dark : light
-            return UIColor(red: CGFloat(hex >> 16 & 0xFF) / 255, green: CGFloat(hex >> 8 & 0xFF) / 255,
-                           blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
-        }
+/// Holds the chosen palette. Views that use its colours, through `Color.paper`
+/// and the like, read it while drawing, so they redraw by themselves when
+/// another is chosen.
+@Observable
+final class Theme {
+    static let shared = Theme()
+
+    var palette: Palette {
+        didSet { UserDefaults.standard.set(palette.rawValue, forKey: "palette") }
     }
 
-    static let paper = dynamic(0xFAF8F4, 0x1A140F)
-    static let card = dynamic(0xFFFFFF, 0x261E17)
-    static let ink = dynamic(0x4A3526, 0xF0ECE5)
-    static let faded = dynamic(0x8C7762, 0xB3A694)
-    static let line = dynamic(0xEAE2D7, 0x3A2F25)
-    static let accent = dynamic(0x9A5B2B, 0xE0A66B)
-    static let wash = dynamic(0xF3ECE0, 0x32271D)
+    private init() {
+        palette = UserDefaults.standard.string(forKey: "palette").flatMap(Palette.init) ?? .standard
+    }
+}
+
+/// A palette's colours, each following light and dark mode.
+struct PaletteColors {
+    let paper, card, ink, faded, line, accent, wash, onHero: UIColor
+    let hero: [UIColor]
+
+    /// Made once, so that equal colours are the same object: the editor joins
+    /// neighbouring text only when its attributes are equal.
+    private static let all = Dictionary(uniqueKeysWithValues: Palette.allCases.map { ($0, PaletteColors($0)) })
+
+    static func of(_ palette: Palette) -> PaletteColors { all[palette]! }
+    static var current: PaletteColors { of(Theme.shared.palette) }
+
+    private init(_ palette: Palette) {
+        let light = palette.colors(dark: false), dark = palette.colors(dark: true)
+        func color(_ value: (Palette.Colors) -> UInt32) -> UIColor {
+            let light = UIColor(hex: value(light)), dark = UIColor(hex: value(dark))
+            return UIColor { $0.userInterfaceStyle == .dark ? dark : light }
+        }
+        paper = color(\.paper)
+        card = color(\.card)
+        ink = color(\.ink)
+        faded = color(\.faded)
+        line = color(\.line)
+        accent = color(\.accent)
+        wash = color(\.wash)
+        onHero = color(\.onHero)
+        hero = light.hero.indices.map { index in color { $0.hero[index] } }
+    }
+
+    var gradient: LinearGradient {
+        LinearGradient(colors: hero.map { Color(uiColor: $0) }, startPoint: .topLeading, endPoint: .bottomTrailing)
+    }
+}
+
+extension UIColor {
+    fileprivate convenience init(hex: UInt32) {
+        self.init(red: CGFloat(hex >> 16 & 0xFF) / 255, green: CGFloat(hex >> 8 & 0xFF) / 255, blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
+    }
+
+    static var paper: UIColor { PaletteColors.current.paper }
+    static var card: UIColor { PaletteColors.current.card }
+    static var ink: UIColor { PaletteColors.current.ink }
+    static var faded: UIColor { PaletteColors.current.faded }
+    static var line: UIColor { PaletteColors.current.line }
+    static var accent: UIColor { PaletteColors.current.accent }
+    static var wash: UIColor { PaletteColors.current.wash }
 }
 
 extension Color {
-    static let paper = Color(uiColor: .paper)
-    static let card = Color(uiColor: .card)
-    static let ink = Color(uiColor: .ink)
-    static let faded = Color(uiColor: .faded)
-    static let line = Color(uiColor: .line)
-    static let accent = Color(uiColor: .accent)
-    static let wash = Color(uiColor: .wash)
+    static var paper: Color { Color(uiColor: .paper) }
+    static var card: Color { Color(uiColor: .card) }
+    static var ink: Color { Color(uiColor: .ink) }
+    static var faded: Color { Color(uiColor: .faded) }
+    static var line: Color { Color(uiColor: .line) }
+    static var accent: Color { Color(uiColor: .accent) }
+    static var wash: Color { Color(uiColor: .wash) }
+    static var onHero: Color { Color(uiColor: PaletteColors.current.onHero) }
 }
 
 extension ShapeStyle where Self == Color {
-    static var paper: Color { .init(uiColor: .paper) }
-    static var card: Color { .init(uiColor: .card) }
-    static var ink: Color { .init(uiColor: .ink) }
-    static var faded: Color { .init(uiColor: .faded) }
-    static var line: Color { .init(uiColor: .line) }
-    static var accent: Color { .init(uiColor: .accent) }
-    static var wash: Color { .init(uiColor: .wash) }
+    static var paper: Color { Color(uiColor: .paper) }
+    static var card: Color { Color(uiColor: .card) }
+    static var ink: Color { Color(uiColor: .ink) }
+    static var faded: Color { Color(uiColor: .faded) }
+    static var line: Color { Color(uiColor: .line) }
+    static var accent: Color { Color(uiColor: .accent) }
+    static var wash: Color { Color(uiColor: .wash) }
+}
+
+extension ShapeStyle where Self == LinearGradient {
+    /// For the few things that should catch the eye.
+    static var hero: LinearGradient { PaletteColors.current.gradient }
+}
+
+extension Palette {
+    var title: LocalizedStringKey {
+        switch self {
+        case .citrus: "橘子汽水"
+        case .sky: "晴空"
+        case .mint: "薄荷"
+        case .grape: "葡萄"
+        case .sunny: "向日葵"
+        case .paper: "纸墨"
+        }
+    }
 }
 
 extension View {
