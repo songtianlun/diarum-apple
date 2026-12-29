@@ -16,31 +16,34 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section { account }
-                Section("同步") {
-                    LabeledContent {
-                        if diary.state == .syncing { ProgressView() }
-                    } label: {
-                        Label(diary.status.title, systemImage: diary.status.symbol)
-                        Text(diary.status.detail)
+                Group {
+                    Section { account }
+                    Section("同步") {
+                        LabeledContent {
+                            if diary.state == .syncing { ProgressView() }
+                        } label: {
+                            Label(diary.status.title, systemImage: diary.status.symbol)
+                            Text(diary.status.detail)
+                        }
+                        if diary.state == .signedOut {
+                            Button("重新登录") { diary.signingInAgain = true }
+                        } else {
+                            Button("立即同步") { Task { await diary.sync() } }.disabled(diary.state == .syncing)
+                        }
                     }
-                    if diary.state == .signedOut {
-                        Button("重新登录") { diary.signingInAgain = true }
-                    } else {
-                        Button("立即同步") { Task { await diary.sync() } }.disabled(diary.state == .syncing)
+                    media
+                    Section("外观") {
+                        PalettePicker()
+                        Picker("显示模式", selection: $appearance) { ForEach(Appearance.allCases, id: \.self) { Text($0.title) } }.modifier(MenuTint())
+                    }
+                    Section {
+                        Button("退出登录", role: .destructive) { isSigningOut = true }
+                    } footer: {
+                        Text("Diarum \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")")
+                            .frame(maxWidth: .infinity).padding(.top, 12)
                     }
                 }
-                media
-                Section("外观") {
-                    PalettePicker()
-                    Picker("显示模式", selection: $appearance) { ForEach(Appearance.allCases, id: \.self) { Text($0.title) } }
-                }
-                Section {
-                    Button("退出登录", role: .destructive) { isSigningOut = true }
-                } footer: {
-                    Text("Diarum \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")")
-                        .frame(maxWidth: .infinity).padding(.top, 12)
-                }
+                .listRowBackground(Color.card)
             }
             .scrollContentBackground(.hidden)
             .background(Color.paper.ignoresSafeArea())
@@ -92,16 +95,19 @@ struct SettingsView: View {
             Picker("容量上限", selection: change(\.maximumBytes)) {
                 ForEach(Self.limits, id: \.self) { Text($0.map(size) ?? String(localized: "不限")).tag($0) }
             }
+            .modifier(MenuTint())
             Picker("自动清理", selection: change(\.maximumAgeDays)) {
                 ForEach(Self.ages, id: \.self) { days in
                     if let days { Text("\(days) 天未查看").tag(Int?.some(days)) } else { Text("从不").tag(Int?.none) }
                 }
             }
+            .modifier(MenuTint())
             Picker("自动下载", selection: change(\.prefetch)) {
                 Text("始终").tag(MediaPolicy.Prefetch.always)
                 Text("仅 Wi‑Fi").tag(MediaPolicy.Prefetch.wifi)
                 Text("打开时下载").tag(MediaPolicy.Prefetch.never)
             }
+            .modifier(MenuTint())
             Button("清空媒体缓存", role: .destructive) { isClearing = true }.disabled(usage.count == 0)
                 .confirmationDialog("清空媒体缓存？", isPresented: $isClearing, titleVisibility: .visible) {
                     Button("清空", role: .destructive) {
@@ -132,6 +138,12 @@ struct SettingsView: View {
             }
         }
     }
+}
+
+/// The palette's colour for a picker's value. The menu button is made anew
+/// with the palette, as it keeps the colour it was made with.
+private struct MenuTint: ViewModifier {
+    func body(content: Content) -> some View { content.tint(.accent).id(Theme.shared.palette) }
 }
 
 /// Every palette as a small picture of the home screen.

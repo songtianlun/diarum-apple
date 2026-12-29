@@ -169,6 +169,7 @@ final class AppTests: XCTestCase {
         app.launch()
         app.tabBars.buttons["设置"].tap()
         XCTAssertTrue(paletteChoice("grape").isSelected)
+        shot("palette-kept")
     }
 
     /// Scrolls the settings to a palette.
